@@ -192,10 +192,12 @@ print("9 lenient wire parse ok")
 -- silently, ERROR lines are decoded into the pane
 local sysFilter = capturedFilters["CHAT_MSG_SYSTEM"]
 assert(sysFilter, "system filter not registered")
-assert(sysFilter(nil, nil, "Yells at the horizon") == true,
-	"ordinary line must pass through")
-assert(sysFilter(nil, nil, "CHATTER_ADDON ROSTER_BEGIN") == false,
-	"addon protocol line must be swallowed")
+-- 3.3.5a: a truthy filter return blocks the message and ends
+-- the chain; false keeps it and lets the next filter run.
+local keep = sysFilter(nil, nil, "Yells at the horizon")
+assert(not keep, "ordinary line must return falsy (kept)")
+assert(sysFilter(nil, nil, "CHATTER_ADDON ROSTER_BEGIN") == true,
+	"addon protocol line must return true (blocked)")
 sysFilter(nil, nil,
 	"CHATTER_ADDON ERROR usage Foo%20Bar")
 local lastText = createdFontStrings[#createdFontStrings]

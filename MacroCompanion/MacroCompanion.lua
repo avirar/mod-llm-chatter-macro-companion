@@ -405,6 +405,14 @@ end
 -- ERROR lines belong to whoever typed the .llmc command — they
 -- are decoded into the conversation pane instead of vanishing.
 --
+-- 3.3.5a filter contract (ChatFrame.lua: a filter that returns
+-- truthy BLOCKS the message and ends the filter chain, so later
+-- filters — other addons' system-message capture — never run;
+-- returning false keeps it and lets the chain continue). Only
+-- CHATTER_ADDON lines return true; every other message returns
+-- false so the rest of the chain (AzerothAdmin, etc.) still sees
+-- it.
+--
 -- Defensive on purpose: scan every string argument instead of
 -- assuming one layout, because the filter call shape of
 -- CHAT_MSG_SYSTEM differs between the Blizzard pipeline and
@@ -426,10 +434,10 @@ local function filterChatterAddonLines(...)
 				MacroCompanion_AddHistory(
 					percentDecode(payload), "error")
 			end
-			return false
+			return true
 		end
 	end
-	return true
+	return false
 end
 
 -- ------------------------------------------------------------- canvas

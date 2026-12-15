@@ -2,6 +2,6 @@
 ## Title: Macro Companion
 ## Notes: Chat with the server LLM and shape working 3.3.5a macros on a 255-character canvas.
 ## Author: aviroth test realm
-## Version: 0.2.3
+## Version: 0.2.4
 ## SavedVariables: MacroCompanionDB
 MacroCompanion.xml
