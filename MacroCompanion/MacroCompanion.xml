@@ -54,7 +54,7 @@
 						self:RegisterForDrag("LeftButton");
 					</OnLoad>
 					<OnDragStart>MacroCompanionFrame:StartMoving();</OnDragStart>
-					<OnDragStop>MacroCompanionFrame:StopMovingOrScrolling();</OnDragStop>
+					<OnDragStop>MacroCompanionFrame:StopMovingOrSizing();</OnDragStop>
 				</Scripts>
 			</Frame>
 			<Button name="MacroCompanionCloseButton" inherits="UIPanelCloseButton">

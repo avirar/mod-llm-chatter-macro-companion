@@ -66,7 +66,7 @@ _G.MacroCompanionFrame = {
 	ClearAllPoints = function() end,
 	SetPoint = function() end,
 	StartMoving = function() end,
-	StopMovingOrScrolling = function() end,
+	StopMovingOrSizing = function() end,
 }
 _G.UIParent = { GetWidth = function() return 800 end,
 	 GetHeight = function() return 600 end }
