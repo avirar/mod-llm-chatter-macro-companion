@@ -640,7 +640,8 @@ SlashCmdList["MACROCOMPANION"] = function(msg)
 			.. "edits the canvas line by line. Macro mode ON "
 			.. "sends a fresh .llmc macro request instead. The "
 			.. "canvas holds up to 255 characters, the 3.3.5a "
-			.. "macro limit.", "system")
+			.. "macro limit. Escape clears the input, and closes "
+			.. "the window when it is empty.", "system")
 	else
 		toggleWindow()
 	end

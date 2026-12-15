@@ -119,7 +119,7 @@
 				<FontString inherits="GameFontHighlightSmall"/>
 				<Scripts>
 					<OnEnterPressed>MacroCompanion_SendInput();</OnEnterPressed>
-					<OnEscapePressed>EditBox_ClearFocus();</OnEscapePressed>
+					<OnEscapePressed>if ( self:GetText() == "" ) then MacroCompanionFrame:Hide(); else EditBox_ClearFocus(self); end</OnEscapePressed>
 				</Scripts>
 			</EditBox>
 			<Button name="MacroCompanionSendButton" inherits="UIPanelButtonTemplate" text="Send">
