@@ -403,10 +403,18 @@ end
 -- addon does not implement that UI, so swallow the lines here to
 -- keep chat clean; a real Chatter Companion filter would behave
 -- the same way and the two can coexist.
-local function filterChatterAddonLines(_, origin, text)
-	if type(text) == "string"
-		and text:find("CHATTER_ADDON", 1, true) == 1 then
-		return false
+--
+-- Defensive on purpose: scan every string argument instead of
+-- assuming one layout, because the filter call shape of
+-- CHAT_MSG_SYSTEM differs between the Blizzard pipeline and
+-- chat replacements (ElvUI is in the active addon set).
+local function filterChatterAddonLines(...)
+	for i = 1, select("#", ...) do
+		local a = select(i, ...)
+		if type(a) == "string"
+			and a:find("CHATTER_ADDON", 1, true) == 1 then
+			return false
+		end
 	end
 	return true
 end
