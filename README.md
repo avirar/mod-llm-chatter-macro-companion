@@ -1,0 +1,181 @@
+# mod-llm-chatter Macro Companion (v0.2)
+
+Client addon for the AzerothCore `mod-llm-chatter` macro-assistance
+feature: a conversation pane to talk to the server LLM and a macro
+canvas that enforces the 3.3.5a whole-macro limit (255 characters,
+verified against the client's own `Blizzard_MacroUI` edit box).
+
+The editing model is harness-style: the LLM sees the canvas as
+numbered lines, issues targeted per-line edits (`EDIT` / `INSERT` /
+`DELETE`), the server applies and validates them, streams the edits
+back as opcodes, and closes every turn with a full `MACRO` burst
+that reconciles the canvas with the server's validated state.
+
+```
+┌─ Macro Companion ────────────────────────────────┐
+│  conversation pane (left)     │ macro canvas     │
+│  [scrolling history]          │ [255-char edit  │
+│  [You] refinement request     │  box + meter]   │
+│  [LLM] Edited line 3: ...     │                 │
+│  [Macro mode: OFF] [input] [Send]                │
+│                               [To Macro Editor]  │
+│                               [Clear]            │
+└──────────────────────────────────────────────────┘
+```
+
+## Install
+
+Copy the `MacroCompanion/` folder into the game's
+`Interface/AddOns/` directory and `/reload` (or relog). Slash
+commands: `/llmc` or `/macrocompanion` (toggle window),
+`/llmc clear`, `/llmc help`.
+
+The window is movable (drag the title bar); position and canvas
+draft persist in `MacroCompanionDB` saved variables.
+
+## Protocol
+
+### Client → server (proven `.llmc` command channel)
+
+Sent with `SendChatMessage(text, "SAY")`. The server consumes
+`.`-prefixed command lines before chat broadcast, so nothing is
+visible in world chat.
+
+| Command | Meaning |
+|---|---|
+| `.llmc companion hello` | Handshake on `PLAYER_LOGIN`; server flags the session as companion-capable and answers `HELLO~<version>` |
+| `.llmc companion canvasput <seq> <total> <chunk>` | Canvas upload, sent before an `ask` whenever the canvas drifted from what the server last sent. Percent-encoded (spaces included), 200 chars/chunk, server joins in `seq` order then decodes |
+| `.llmc companion ask <text>` | Conversation turn (≤200 chars of request text; the 3.3.5 client caps the whole line at 255) |
+| `.llmc macro <text>` | The shipped macro request (macro-mode button); works today with visible system-line results, companion routing later |
+
+### Server → client (hidden LANG_ADDON packets)
+
+Server sends chat packets with `LANG_ADDON` (the module's
+MultiBot-bridge TX pattern: `BuildChatPacket(data, chatType,
+LANG_ADDON, player, nullptr, wire)` + `SendDirectMessage`). The
+client delivers them as `CHAT_MSG_ADDON(prefix, msg, channel,
+sender)`; the addon resolves the wire defensively because the exact
+field split of server-built packets is client-implementation
+detail — both "client split at the tab" (`prefix="LLMC"`,
+`msg="OP~payload"`) and "wire whole" (`msg="LLMC\tOP~payload"`)
+are handled.
+
+Wire format (mirrors the module's `MBOT\t<op>~<payload>`
+convention): `LLMC\t<OP>~<payload>`
+
+| Opcode | Payload | Addon behavior |
+|---|---|---|
+| `HELLO` | protocol version | "Connected" line in the conversation pane |
+| `ASK_REPLY` | prose text | conversation line (assistant color) |
+| `EDIT` | `<lineNo>~<newLineText>` | replaces the line; logs `Edited line N: …` |
+| `INSERT` | `<afterNo>~<newText>` | inserts after the line (0 = top); logs |
+| `DELETE` | `<lineNo>` | removes the line; logs |
+| `MACRO_BEGIN` | — | clears the canvas, starts a burst |
+| `MACRO` | one macro line | appends a line (turn-end reconciliation burst) |
+| `MACRO_DONE` | — | clears dirty tracking, hints at To Macro Editor |
+| `MACRO_NOTE` | validator/repair notes | amber conversation line |
+| `ERROR` | reason text | red conversation line |
+
+Unknown opcodes are shown verbatim (development aid). Out-of-range
+line numbers in `EDIT`/`INSERT`/`DELETE` are refused with a note —
+the reconciliation burst is authoritative if the client and server
+ever disagree (e.g. after hand edits).
+
+The addon also installs a `CHAT_MSG_SYSTEM` filter that swallows
+`CHATTER_ADDON*` lines — the existing addon-protocol responses
+that only the Chatter Companion UI knows how to render. A real
+Chatter Companion can be installed alongside; both filters
+suppress the same prefix.
+
+## Canvas mechanics
+
+- The canvas is a multiline `EditBox` with `letters="255"` and
+  `countInvisibleLetters="true"` — the same attributes as
+  Blizzard's macro editor, so the client hard-caps input at the
+  real limit.
+- Live meter (`GetNumLetters()`): green below 200, amber 200–254,
+  red + `LIMIT` at 255, plus a line count.
+- **Dirty tracking**: any user keystroke marks the canvas dirty;
+  the next `ask` uploads it via `canvasput` first, so the LLM
+  always edits the player's real lines (hand edits included).
+  Server-driven updates (opcodes, bursts) apply without marking
+  dirty.
+- **To Macro Editor** uses the native 3.3.5a macro APIs
+  (`GetNumMacros`, `CreateMacro(name, icon, body, isCharacter)`,
+  `EditMacro`, `GetMacroInfo`): creates a character macro named
+  `LLMC` (falls back to an account macro when the 18 character
+  slots are full), verifies the body round-tripped, and re-saves
+  through `EditMacro` if the client did not keep it. No UI
+  internals are touched beyond refreshing the macro panel when it
+  is already open.
+- No clipboard API exists in 3.3.5a Lua; the canvas is display +
+  edit + macro-editor handoff.
+
+## Tests
+
+`tests/stub_test.lua` runs under plain `lua5.1` (no WoW needed):
+
+```
+lua5.1 tests/stub_test.lua
+```
+
+It stubs the UI frames and exercises the protocol logic: hello,
+dirty-canvas chunking + ask ordering, percent round-trip,
+`EDIT`/`INSERT`/`DELETE` application, bounds refusal, burst
+reconciliation, the meter string, and both wire-split shapes.
+Everything else (frames, scrolling, macro editor handoff, ElvUI
+coexistence) needs the game — see the checklist below.
+
+## Server-side requirements (module work, pending)
+
+The addon degrades gracefully until the module ships:
+`companion hello/ask/canvasput` are unknown subcommands today,
+whose usage errors the addon's `CHATTER_ADDON` filter swallows.
+
+Needed in `mod-llm-chatter`:
+
+1. C++ (`LLMChatterCommand.cpp`): `.llmc companion` branch —
+   `hello` (session flag + `HELLO~2` TX), `canvasput` (per-player
+   staging, TTL'd like the existing put/commit edits), `ask`
+   (consume staged canvas + request → queue
+   `player_companion_chat` with both in `extra_data`).
+2. C++ (`LLMChatterDelivery.cpp`): `companion` channel branch —
+   wrap each row's message into `LLMC\t<message>` LANG_ADDON
+   packets to the addressee's session (stagger + sequence
+   machinery reused; rows carry `bot_guid=0`,
+   `owner_subsystem='companion'`).
+3. C++ config: `LLMChatter.Companion.Enable`.
+4. Python (`chatter_companion.py`): assistant prompt (syntax guide
+   + numbered canvas + request), structured reply
+   (`reply` / `edits[]` / full `macro`), server-side edit
+   application, `chatter_macro.validate_macro` on every result,
+   repair loop, then `ASK_REPLY` / `EDIT…` / burst rows.
+5. SQL: `player_companion_chat` ENUM migration.
+
+## In-game test checklist (first session)
+
+- [ ] Window opens/moves/persists; ElvUI skinning acceptable
+- [ ] `/llmc` toggle + input focus
+- [ ] `CHAT_MSG_ADDON` delivery: which wire shape the client
+      produces for server LANG_ADDON packets (both are handled,
+      but note which one fires)
+- [ ] `SendChatMessage(".llmc …", "SAY")` echo: confirm command
+      lines do NOT appear in the player's chat history
+- [ ] Mouse-wheel history scroll (`SetVerticalScroll` presence)
+- [ ] Canvas meter colors + `letters=255` hard cap
+- [ ] To Macro Editor: `CreateMacro` body round-trip, slot
+      accounting (36 account / 18 character), Shift-P visibility
+- [ ] canvasput staging survives the chunk order under load
+- [ ] MACRO burst rendering (line order, no truncation)
+
+## Era-API verification sources
+
+All 3.3.5a API claims above were checked against sources on this
+realm's data: `wow-client-data/Interface/AddOns/Blizzard_MacroUI`
+(EditBox `letters="255"`, `GetNumLetters`, `CreateMacro`,
+`EditMacro`, `GetMacroInfo`, slot counts 36/18, `UIPanelCloseButton`,
+`UIPanelScrollFrameTemplate` patterns) and `DBM-Core`
+(`CHAT_MSG_ADDON(prefix, msg, channel, sender)`), plus the module's
+own `SendMultiBotAddonPacket` TX and `TryExtractMultiBotPayload` RX
+(`MBOT\t<op>~<payload>`) in `mod-llm-chatter/src/LLMChatterGroup.cpp`,
+and AceGUI-3.0's `SetVerticalScroll`/`UpdateScrollChildRect` usage.

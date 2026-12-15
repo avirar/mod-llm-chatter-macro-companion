@@ -1,0 +1,7 @@
+## Interface: 30300
+## Title: Macro Companion
+## Notes: Chat with the server LLM and shape working 3.3.5a macros on a 255-character canvas.
+## Author: aviroth test realm
+## Version: 0.2.0
+## SavedVariables: MacroCompanionDB
+MacroCompanion.xml

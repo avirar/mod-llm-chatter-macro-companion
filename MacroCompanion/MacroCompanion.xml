@@ -1,0 +1,247 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+..\..\FrameXML\UI.xsd">
+	<Script file="MacroCompanion.lua"/>
+
+	<Frame name="MacroCompanionFrame" toplevel="true" movable="true" enableMouse="true" hidden="true" parent="UIParent">
+		<Size>
+			<AbsDimension x="680" y="430"/>
+		</Size>
+		<Anchors>
+			<Anchor point="CENTER"/>
+		</Anchors>
+		<Scripts>
+			<OnLoad>MacroCompanion_OnLoad(self);</OnLoad>
+			<OnHide>MacroCompanion_OnHide();</OnHide>
+		</Scripts>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture file="Interface\DialogFrame\UI-DialogBox-Background">
+					<Size>
+						<AbsDimension x="680" y="430"/>
+					</Size>
+					<Anchors>
+						<Anchor point="TOPLEFT"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+
+		<Frames>
+			<!-- ============ title bar ============ -->
+			<Frame name="MacroCompanionTitleBar">
+				<Size>
+					<AbsDimension x="680" y="28"/>
+				</Size>
+				<Anchors>
+					<Anchor point="TOPLEFT"/>
+					<Anchor point="TOPRIGHT"/>
+				</Anchors>
+				<Layers>
+					<Layer level="ARTWORK">
+						<FontString name="MacroCompanionTitle" inherits="GameFontNormal" text="Macro Companion">
+							<Anchors>
+								<Anchor point="LEFT">
+									<Offset>
+										<AbsDimension x="10" y="0"/>
+									</Offset>
+								</Anchor>
+							</Anchors>
+						</FontString>
+					</Layer>
+				</Layers>
+				<Scripts>
+					<OnLoad>
+						self:RegisterForDrag("LeftButton");
+					</OnLoad>
+					<OnDragStart>MacroCompanionFrame:StartMoving();</OnDragStart>
+					<OnDragStop>MacroCompanionFrame:StopMovingOrScrolling();</OnDragStop>
+				</Scripts>
+			</Frame>
+			<Button name="MacroCompanionCloseButton" inherits="UIPanelCloseButton">
+				<Anchors>
+					<Anchor point="TOPRIGHT">
+						<Offset>
+							<AbsDimension x="-29" y="-8"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnClick>MacroCompanionFrame:Hide();</OnClick>
+				</Scripts>
+			</Button>
+
+			<!-- ============ conversation pane ============ -->
+			<ScrollFrame name="MacroCompanionHistoryScroll" inherits="UIPanelScrollFrameTemplate" enableMouse="true">
+				<Size>
+					<AbsDimension x="366" y="336"/>
+				</Size>
+				<Anchors>
+					<Anchor point="TOPLEFT">
+						<Offset>
+							<AbsDimension x="12" y="-36"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<ScrollChild>
+					<Frame name="MacroCompanionHistoryChild">
+						<Size>
+							<AbsDimension x="352" y="336"/>
+						</Size>
+					</Frame>
+				</ScrollChild>
+			</ScrollFrame>
+			<Button name="MacroCompanionMacroModeButton" inherits="UIPanelButtonTemplate" text="Macro mode: OFF">
+				<Size>
+					<AbsDimension x="130" y="24"/>
+				</Size>
+				<Anchors>
+					<Anchor point="BOTTOMLEFT" relativeTo="MacroCompanionInputBox" relativePoint="TOPLEFT">
+						<Offset>
+							<AbsDimension x="0" y="4"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnClick>MacroCompanion_OnMacroModeClick(self);</OnClick>
+				</Scripts>
+			</Button>
+			<EditBox name="MacroCompanionInputBox" letters="200" autoFocus="false">
+				<Size>
+					<AbsDimension x="292" y="24"/>
+				</Size>
+				<Anchors>
+					<Anchor point="BOTTOMLEFT">
+						<Offset>
+							<AbsDimension x="12" y="12"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<FontString inherits="GameFontHighlightSmall"/>
+				<Scripts>
+					<OnEnterPressed>MacroCompanion_SendInput();</OnEnterPressed>
+					<OnEscapePressed>EditBox_ClearFocus();</OnEscapePressed>
+				</Scripts>
+			</EditBox>
+			<Button name="MacroCompanionSendButton" inherits="UIPanelButtonTemplate" text="Send">
+				<Size>
+					<AbsDimension x="62" y="24"/>
+				</Size>
+				<Anchors>
+					<Anchor point="LEFT" relativeTo="MacroCompanionInputBox" relativePoint="RIGHT">
+						<Offset>
+							<AbsDimension x="6" y="0"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnClick>MacroCompanion_SendInput();</OnClick>
+				</Scripts>
+			</Button>
+
+			<!-- ============ canvas pane ============ -->
+			<Frame name="MacroCompanionCanvasLabel">
+				<Size>
+					<AbsDimension x="266" y="16"/>
+				</Size>
+				<Anchors>
+					<Anchor point="TOPLEFT">
+						<Offset>
+							<AbsDimension x="400" y="-36"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Layers>
+					<Layer level="ARTWORK">
+						<FontString inherits="GameFontNormal" text="Macro canvas">
+							<Anchors>
+								<Anchor point="LEFT"/>
+							</Anchors>
+						</FontString>
+					</Layer>
+				</Layers>
+			</Frame>
+			<ScrollFrame name="MacroCompanionCanvasScroll" inherits="UIPanelScrollFrameTemplate">
+				<Size>
+					<AbsDimension x="266" y="286"/>
+				</Size>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeTo="MacroCompanionCanvasLabel" relativePoint="BOTTOMLEFT">
+						<Offset>
+							<AbsDimension x="0" y="-6"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<ScrollChild>
+					<EditBox name="MacroCompanionCanvas" multiLine="true" letters="255" autoFocus="false" countInvisibleLetters="true">
+						<Size>
+							<AbsDimension x="252" y="286"/>
+						</Size>
+						<FontString inherits="GameFontHighlightSmall"/>
+						<Scripts>
+							<OnTextChanged>
+								ScrollingEdit_OnTextChanged(self, self:GetParent());
+								MacroCompanion_OnCanvasChanged();
+							</OnTextChanged>
+							<OnCursorChanged function="ScrollingEdit_OnCursorChanged"/>
+							<OnUpdate>
+								ScrollingEdit_OnUpdate(self, elapsed, self:GetParent());
+							</OnUpdate>
+							<OnEscapePressed function="EditBox_ClearFocus"/>
+						</Scripts>
+					</EditBox>
+				</ScrollChild>
+			</ScrollFrame>
+			<Frame name="MacroCompanionCounter">
+				<Size>
+					<AbsDimension x="266" y="16"/>
+				</Size>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeTo="MacroCompanionCanvasScroll" relativePoint="BOTTOMLEFT">
+						<Offset>
+							<AbsDimension x="0" y="4"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Layers>
+					<Layer level="ARTWORK">
+						<FontString name="MacroCompanionCounterText" inherits="GameFontHighlightSmall" justifyH="RIGHT">
+							<Anchors>
+								<Anchor point="RIGHT"/>
+							</Anchors>
+						</FontString>
+					</Layer>
+				</Layers>
+			</Frame>
+			<Button name="MacroCompanionEditorButton" inherits="UIPanelButtonTemplate" text="To Macro Editor">
+				<Size>
+					<AbsDimension x="140" y="24"/>
+				</Size>
+				<Anchors>
+					<Anchor point="BOTTOMLEFT">
+						<Offset>
+							<AbsDimension x="400" y="12"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnClick>MacroCompanion_LoadIntoEditor();</OnClick>
+				</Scripts>
+			</Button>
+			<Button name="MacroCompanionClearButton" inherits="UIPanelButtonTemplate" text="Clear">
+				<Size>
+					<AbsDimension x="62" y="24"/>
+				</Size>
+				<Anchors>
+					<Anchor point="LEFT" relativeTo="MacroCompanionEditorButton" relativePoint="RIGHT">
+						<Offset>
+							<AbsDimension x="8" y="0"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnClick>MacroCompanion_ClearCanvas();</OnClick>
+				</Scripts>
+			</Button>
+		</Frames>
+	</Frame>
+</Ui>
