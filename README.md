@@ -103,10 +103,13 @@ suppress the same prefix.
   (the main menu Macros button entry point), so the player gets the
   normal Macros window and creates or edits a macro there.
 - **Copy** handles the clipboard the only way 3.3.5a allows: the
-  client exposes no clipboard API to addons, so the button focuses
-  the canvas and selects all of it; one Ctrl+C puts the text on the
-  system clipboard, and Ctrl+V pastes it into the macro editor's
-  body field.
+  client exposes no clipboard API to addons (its CSimpleEditBox copies
+  highlighted text only from the key handler on Ctrl+C / Ctrl+X /
+  Ctrl+Insert / Shift+Delete). The button focuses the canvas, selects
+  all of it (re-asserted on the next frame in case the button's
+  mouse-up moves focus), shows an on-screen "press Ctrl+C to copy"
+  message and logs the hint; Ctrl+V then pastes into the macro
+  editor's body field.
 
 ## Tests
 

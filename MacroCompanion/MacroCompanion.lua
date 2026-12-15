@@ -521,6 +521,12 @@ function MacroCompanion_OpenMacroEditor()
 		.. "then paste with Ctrl+V.", "system")
 end
 
+-- 3.3.5a exposes no clipboard API to addons: the client copies
+-- an edit box's highlighted text to the system clipboard only from
+-- its key handler (Ctrl+C / Ctrl+X / Ctrl+Insert / Shift+Delete).
+-- So Copy focuses the canvas and selects everything; one Ctrl+C
+-- completes the copy. Focus/selection are re-asserted on the next
+-- frame because the button's mouse-up can move focus after OnClick.
 function MacroCompanion_CopyCanvas()
 	local canvas = _G.MacroCompanionCanvas
 	local text = canvas:GetText() or ""
@@ -529,15 +535,38 @@ function MacroCompanion_CopyCanvas()
 			"Canvas is empty - nothing to copy.", "error")
 		return
 	end
-	-- 3.3.5a gives addons no clipboard API. The client's own
-	-- edit boxes copy selected text to the system clipboard
-	-- on Ctrl+C, so focus the canvas with everything selected
-	-- and one keypress finishes the copy.
-	canvas:SetFocus()
-	canvas:HighlightText()
+	local function selectAll()
+		canvas:SetFocus()
+		canvas:HighlightText(0, -1)
+	end
+	selectAll()
+	if _G.MacroCompanionFrame then
+		_G.MacroCompanionFrame._copyRefocusTimer = 0.05
+	end
+	if UIErrorsFrame then
+		UIErrorsFrame:AddMessage(
+			"Macro canvas selected - press Ctrl+C to copy",
+			1, 0.82, 0, 2)
+	end
 	MacroCompanion_AddHistory(
-		"Canvas selected - press Ctrl+C to copy, then paste "
-		.. "into a macro with Ctrl+V.", "system")
+		"Canvas selected - press Ctrl+C to copy (WoW 3.3.5a has "
+		.. "no direct clipboard API), then paste into a macro "
+		.. "with Ctrl+V.", "system")
+end
+
+function MacroCompanion_OnUpdate(self, elapsed)
+	if self._copyRefocusTimer then
+		self._copyRefocusTimer =
+			self._copyRefocusTimer - elapsed
+		if self._copyRefocusTimer <= 0 then
+			self._copyRefocusTimer = nil
+			local canvas = _G.MacroCompanionCanvas
+			if canvas then
+				canvas:SetFocus()
+				canvas:HighlightText(0, -1)
+			end
+		end
+	end
 end
 
 -- ------------------------------------------------------------ input
@@ -674,6 +703,8 @@ function MacroCompanion_OnLoad(self)
 			OnChatMsgAddon(self, event, ...)
 		end
 	end)
+
+	self:SetScript("OnUpdate", MacroCompanion_OnUpdate)
 
 	local scroll = _G.MacroCompanionHistoryScroll
 	if scroll then

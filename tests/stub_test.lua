@@ -74,6 +74,10 @@ _G.UIParent = { GetWidth = function() return 800 end,
 ChatFrame_AddMessageEventFilter = function(event, fn)
 	capturedFilters[event] = fn
 end
+local uiErrors = {}
+UIErrorsFrame = {
+	AddMessage = function(_, msg) uiErrors[#uiErrors + 1] = msg end,
+}
 MacroCompanionDB = {}
 
 -- Locate the addon relative to this test script, so it runs from
@@ -214,6 +218,12 @@ assert(_G.MacroCompanionCanvas._highlighted,
 	"Copy must select the canvas text")
 assert(_G.MacroCompanionCanvas._focused,
 	"Copy must focus the canvas")
+assert(#uiErrors >= 1 and uiErrors[1]:find("Ctrl+C", 1, true),
+	"Copy must show an on-screen Ctrl+C hint")
+assert(frame._copyRefocusTimer, "Copy must arm the refocus timer")
+frame._handlers["OnUpdate"](frame, 0.1)
+assert(frame._copyRefocusTimer == nil,
+	"OnUpdate must clear the refocus timer")
 local opened = false
 ShowMacroFrame = function() opened = true end
 MacroCompanion_OpenMacroEditor()
