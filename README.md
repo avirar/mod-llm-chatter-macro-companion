@@ -18,8 +18,7 @@ that reconciles the canvas with the server's validated state.
 │  [You] refinement request     │  box + meter]   │
 │  [LLM] Edited line 3: ...     │                 │
 │  [Macro mode: OFF] [input] [Send]                │
-│                               [To Macro Editor]  │
-│                               [Clear]            │
+│             [Open Macro Editor] [Copy] [Clear]   │
 └──────────────────────────────────────────────────┘
 ```
 
@@ -72,7 +71,7 @@ convention): `LLMC\t<OP>~<payload>`
 | `DELETE` | `<lineNo>` | removes the line; logs |
 | `MACRO_BEGIN` | — | clears the canvas, starts a burst |
 | `MACRO` | one macro line | appends a line (turn-end reconciliation burst) |
-| `MACRO_DONE` | — | clears dirty tracking, hints at To Macro Editor |
+| `MACRO_DONE` | — | clears dirty tracking, hints at Copy / open editor |
 | `MACRO_NOTE` | validator/repair notes | amber conversation line |
 | `ERROR` | reason text | red conversation line |
 
@@ -100,16 +99,14 @@ suppress the same prefix.
   always edits the player's real lines (hand edits included).
   Server-driven updates (opcodes, bursts) apply without marking
   dirty.
-- **To Macro Editor** uses the native 3.3.5a macro APIs
-  (`GetNumMacros`, `CreateMacro(name, icon, body, isCharacter)`,
-  `EditMacro`, `GetMacroInfo`): creates a character macro named
-  `LLMC` (falls back to an account macro when the 18 character
-  slots are full), verifies the body round-tripped, and re-saves
-  through `EditMacro` if the client did not keep it. No UI
-  internals are touched beyond refreshing the macro panel when it
-  is already open.
-- No clipboard API exists in 3.3.5a Lua; the canvas is display +
-  edit + macro-editor handoff.
+- **Open Macro Editor** calls the client's own `ShowMacroFrame()`
+  (the main menu Macros button entry point), so the player gets the
+  normal Macros window and creates or edits a macro there.
+- **Copy** handles the clipboard the only way 3.3.5a allows: the
+  client exposes no clipboard API to addons, so the button focuses
+  the canvas and selects all of it; one Ctrl+C puts the text on the
+  system clipboard, and Ctrl+V pastes it into the macro editor's
+  body field.
 
 ## Tests
 
@@ -176,8 +173,9 @@ protocol lines (from other `.llmc` use) stay out of chat, and
       lines do NOT appear in the player's chat history
 - [ ] Mouse-wheel history scroll (`SetVerticalScroll` presence)
 - [ ] Canvas meter colors + `letters=255` hard cap
-- [ ] To Macro Editor: `CreateMacro` body round-trip, slot
-      accounting (36 account / 18 character), Shift-P visibility
+- [ ] Open Macro Editor: the Macros window opens (left panel)
+- [ ] Copy: canvas focused + all selected, Ctrl+C then Ctrl+V
+      into a macro body pastes the exact text
 - [ ] canvasput staging survives the chunk order under load
 - [ ] MACRO burst rendering (line order, no truncation)
 
@@ -185,9 +183,10 @@ protocol lines (from other `.llmc` use) stay out of chat, and
 
 All 3.3.5a API claims above were checked against sources on this
 realm's data: `wow-client-data/Interface/AddOns/Blizzard_MacroUI`
-(EditBox `letters="255"`, `GetNumLetters`, `CreateMacro`,
-`EditMacro`, `GetMacroInfo`, slot counts 36/18, `UIPanelCloseButton`,
-`UIPanelScrollFrameTemplate` patterns) and `DBM-Core`
+(EditBox `letters="255"`, `GetNumLetters`, `UIPanelCloseButton`,
+`UIPanelScrollFrameTemplate` patterns), `FrameXML/UIParent.lua`
+(`ShowMacroFrame`) and `UIPanelTemplates.lua` (`HighlightText`),
+and `DBM-Core`
 (`CHAT_MSG_ADDON(prefix, msg, channel, sender)`), plus the module's
 own `SendMultiBotAddonPacket` TX and `TryExtractMultiBotPayload` RX
 (`MBOT\t<op>~<payload>`) in `mod-llm-chatter/src/LLMChatterGroup.cpp`,

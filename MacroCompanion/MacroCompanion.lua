@@ -18,9 +18,9 @@
 -- every turn with a full MACRO burst that reconciles the canvas.
 --
 -- Protocol and server requirements: see README.md in the repo
--- root. 3.3.5a API facts (macro slots, CreateMacro/EditMacro,
+-- root. 3.3.5a API facts (ShowMacroFrame, HighlightText,
 -- CHAT_MSG_ADDON args, GetNumLetters) were verified against the
--- client's own Blizzard_MacroUI and DBM-Core sources.
+-- client's own FrameXML, Blizzard_MacroUI and DBM-Core sources.
 
 local ADDON_NAME = "MacroCompanion"
 local PREFIX = "LLMC"
@@ -33,8 +33,6 @@ local WRAP_WIDTH = 55
 local LINE_HEIGHT = 13
 local ENTRY_GAP = 5
 local CHILD_WIDTH = 352
-local MAX_CHARACTER_MACROS = 18
-local MAX_ACCOUNT_MACROS = 36
 
 local KIND_COLORS = {
 	you = "|cffffff00You: |r",
@@ -372,7 +370,7 @@ local function handleOpcode(op, payload)
 		canvasDirty = false
 		MacroCompanion_OnCanvasChanged()
 		MacroCompanion_AddHistory(
-			"Canvas reconciled - edit it, then To Macro Editor.",
+			"Canvas reconciled - edit it, then Copy and paste into a macro.",
 			"system")
 	elseif op == "MACRO_NOTE" then
 		MacroCompanion_AddHistory(payload, "note")
@@ -509,53 +507,37 @@ function MacroCompanion_ClearCanvas()
 	end
 end
 
-function MacroCompanion_LoadIntoEditor()
+function MacroCompanion_OpenMacroEditor()
+	-- ShowMacroFrame() is the client's own entry point (the main
+	-- menu Macros button calls it): it loads Blizzard_MacroUI on
+	-- demand and shows the panel.
+	if ShowMacroFrame then
+		ShowMacroFrame()
+	elseif MacroFrame_Show then
+		MacroFrame_Show()
+	end
+	MacroCompanion_AddHistory(
+		"Macro editor opened - create or edit a macro, "
+		.. "then paste with Ctrl+V.", "system")
+end
+
+function MacroCompanion_CopyCanvas()
 	local canvas = _G.MacroCompanionCanvas
-	local body = canvas:GetText() or ""
-	if trim(body) == "" then
+	local text = canvas:GetText() or ""
+	if trim(text) == "" then
 		MacroCompanion_AddHistory(
-			"Canvas is empty - nothing to save.", "error")
+			"Canvas is empty - nothing to copy.", "error")
 		return
 	end
-
-	local numAccount, numCharacter = GetNumMacros()
-	local index, asCharacter
-	if numCharacter < MAX_CHARACTER_MACROS then
-		index = CreateMacro("LLMC", 1, body, true)
-		asCharacter = true
-	elseif numAccount < MAX_ACCOUNT_MACROS then
-		index = CreateMacro("LLMC", 1, body, false)
-	else
-		MacroCompanion_AddHistory(
-			"No free macro slots (" .. MAX_CHARACTER_MACROS
-			.. " character, " .. MAX_ACCOUNT_MACROS
-			.. " account). Delete one and retry.", "error")
-		return
-	end
-	if not index then
-		MacroCompanion_AddHistory(
-			"The client refused to create the macro.", "error")
-		return
-	end
-
-	-- CreateMacro's body argument is not guaranteed to stick;
-	-- Blizzard's own UI saves the text through EditMacro.
-	local _, _, stored = GetMacroInfo(index)
-	if stored ~= body then
-		EditMacro(index, nil, nil, body)
-	end
-
-	if _G.MacroFrame and _G.MacroFrame:IsVisible()
-		and _G.MacroFrame_Update then
-		_G.MacroFrame_Update()
-	end
-
-	local slot = asCharacter
-		and (index - MAX_ACCOUNT_MACROS) or index
-	MacroCompanion_AddHistory(string.format(
-		"Saved as %s macro #%d - press Shift-P to open Macros.",
-		asCharacter and "character" or "account", slot),
-		"system")
+	-- 3.3.5a gives addons no clipboard API. The client's own
+	-- edit boxes copy selected text to the system clipboard
+	-- on Ctrl+C, so focus the canvas with everything selected
+	-- and one keypress finishes the copy.
+	canvas:SetFocus()
+	canvas:HighlightText()
+	MacroCompanion_AddHistory(
+		"Canvas selected - press Ctrl+C to copy, then paste "
+		.. "into a macro with Ctrl+V.", "system")
 end
 
 -- ------------------------------------------------------------ input
@@ -648,8 +630,10 @@ SlashCmdList["MACROCOMPANION"] = function(msg)
 			.. "edits the canvas line by line. Macro mode ON "
 			.. "sends a fresh .llmc macro request instead. The "
 			.. "canvas holds up to 255 characters, the 3.3.5a "
-			.. "macro limit. Escape clears the input, and closes "
-			.. "the window when it is empty.", "system")
+			.. "macro limit. Copy selects it for Ctrl+C; Open "
+			.. "Macro Editor opens the Macros window to paste "
+			.. "into. Escape clears the input, and closes the "
+			.. "window when it is empty.", "system")
 	else
 		toggleWindow()
 	end

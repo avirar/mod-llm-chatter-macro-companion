@@ -15,7 +15,8 @@ local function fakeEditBox()
 	function box:GetText() return self._text end
 	function box:SetText(t) self._text = t end
 	function box:GetNumLetters() return #(self._text or "") end
-	function box:SetFocus() end
+	function box:SetFocus() self._focused = true end
+	function box:HighlightText() self._highlighted = true end
 	return box
 end
 
@@ -205,5 +206,18 @@ local lastText = createdFontStrings[#createdFontStrings]
 assert(lastText:find("Foo Bar", 1, true),
 	"ERROR payload not rendered decoded: " .. lastText)
 print("10 addon error filter ok")
+
+-- 11) Copy selects the canvas; Open Macro Editor opens the UI
+_G.MacroCompanionCanvas:SetText("/cast A")
+MacroCompanion_CopyCanvas()
+assert(_G.MacroCompanionCanvas._highlighted,
+	"Copy must select the canvas text")
+assert(_G.MacroCompanionCanvas._focused,
+	"Copy must focus the canvas")
+local opened = false
+ShowMacroFrame = function() opened = true end
+MacroCompanion_OpenMacroEditor()
+assert(opened, "Open Macro Editor must call ShowMacroFrame")
+print("11 copy/open-editor ok")
 
 print("ALL STUB TESTS PASSED")

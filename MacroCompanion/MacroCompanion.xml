@@ -212,9 +212,9 @@
 					</Layer>
 				</Layers>
 			</Frame>
-			<Button name="MacroCompanionEditorButton" inherits="UIPanelButtonTemplate" text="To Macro Editor">
+			<Button name="MacroCompanionEditorButton" inherits="UIPanelButtonTemplate" text="Open Macro Editor">
 				<Size>
-					<AbsDimension x="140" y="24"/>
+					<AbsDimension x="132" y="24"/>
 				</Size>
 				<Anchors>
 					<Anchor point="BOTTOMLEFT">
@@ -224,7 +224,22 @@
 					</Anchor>
 				</Anchors>
 				<Scripts>
-					<OnClick>MacroCompanion_LoadIntoEditor();</OnClick>
+					<OnClick>MacroCompanion_OpenMacroEditor();</OnClick>
+				</Scripts>
+			</Button>
+			<Button name="MacroCompanionCopyButton" inherits="UIPanelButtonTemplate" text="Copy">
+				<Size>
+					<AbsDimension x="54" y="24"/>
+				</Size>
+				<Anchors>
+					<Anchor point="LEFT" relativeTo="MacroCompanionEditorButton" relativePoint="RIGHT">
+						<Offset>
+							<AbsDimension x="8" y="0"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnClick>MacroCompanion_CopyCanvas();</OnClick>
 				</Scripts>
 			</Button>
 			<Button name="MacroCompanionClearButton" inherits="UIPanelButtonTemplate" text="Clear">
@@ -232,7 +247,7 @@
 					<AbsDimension x="62" y="24"/>
 				</Size>
 				<Anchors>
-					<Anchor point="LEFT" relativeTo="MacroCompanionEditorButton" relativePoint="RIGHT">
+					<Anchor point="LEFT" relativeTo="MacroCompanionCopyButton" relativePoint="RIGHT">
 						<Offset>
 							<AbsDimension x="8" y="0"/>
 						</Offset>
