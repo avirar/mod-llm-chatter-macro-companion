@@ -399,20 +399,33 @@ local function OnChatMsgAddon(self, event, prefix, msg)
 end
 
 -- The existing CHATTER_ADDON protocol speaks as visible system
--- lines the Chatter Companion UI is supposed to swallow. This
--- addon does not implement that UI, so swallow the lines here to
--- keep chat clean; a real Chatter Companion filter would behave
--- the same way and the two can coexist.
+-- lines. This addon does not implement that UI, so it swallows
+-- the lines to keep chat clean; a real Chatter Companion filter
+-- would behave the same way and the two can coexist. Exception:
+-- ERROR lines belong to whoever typed the .llmc command — they
+-- are decoded into the conversation pane instead of vanishing.
 --
 -- Defensive on purpose: scan every string argument instead of
 -- assuming one layout, because the filter call shape of
 -- CHAT_MSG_SYSTEM differs between the Blizzard pipeline and
 -- chat replacements (ElvUI is in the active addon set).
+local function percentDecode(text)
+	return (text:gsub("%%(%x%x)", function(h)
+		return string.char(tonumber(h, 16))
+	end))
+end
+
 local function filterChatterAddonLines(...)
 	for i = 1, select("#", ...) do
 		local a = select(i, ...)
 		if type(a) == "string"
 			and a:find("CHATTER_ADDON", 1, true) == 1 then
+			local _, _, payload =
+				a:find("^CHATTER_ADDON ERROR %w+ (.+)$")
+			if payload then
+				MacroCompanion_AddHistory(
+					percentDecode(payload), "error")
+			end
 			return false
 		end
 	end
@@ -569,8 +582,8 @@ function MacroCompanion_OnMacroModeClick(self)
 	self:SetText("Macro mode: " .. (macroMode and "ON" or "OFF"))
 	MacroCompanion_AddHistory(
 		macroMode
-		and "Macro mode ON: sends via .llmc macro; results arrive as visible system lines until companion routing ships."
-		or "Macro mode OFF: sends via .llmc companion ask.",
+		and "Macro mode ON: sends a fresh .llmc macro request; the result arrives as visible system lines (that path works without any addon)."
+		or "Macro mode OFF: sends via .llmc companion ask; answers ride hidden packets into this pane.",
 		"system")
 end
 

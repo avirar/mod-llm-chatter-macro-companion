@@ -126,31 +126,44 @@ reconciliation, the meter string, and both wire-split shapes.
 Everything else (frames, scrolling, macro editor handoff, ElvUI
 coexistence) needs the game — see the checklist below.
 
-## Server-side requirements (module work, pending)
+## Server side (shipped in mod-llm-chatter)
 
-The addon degrades gracefully until the module ships:
-`companion hello/ask/canvasput` are unknown subcommands today,
-whose usage errors the addon's `CHATTER_ADDON` filter swallows.
+The module implements the whole server half; this addon needs a
+worldserver build + bridge restart that includes it:
 
-Needed in `mod-llm-chatter`:
+1. C++ (`LLMChatterCommand.cpp`): `.llmc companion` —
+   `hello` (session flag + hidden `HELLO~2` packet),
+   `canvasput` (per-player staging, same chunk rules and 60 s
+   TTL as the profile `put`), `ask` (consumes the staged canvas —
+   an incomplete upload is refused — decodes it, clamps it to the
+   client's 255-character cap, and queues `player_companion_chat`
+   with request + canvas). Refusals (usage, length, cooldown,
+   disabled) are `CHATTER_ADDON ERROR` lines, which this addon
+   decodes into the pane.
+2. C++ (`LLMChatterDelivery.cpp`): `companion` channel — each row
+   becomes one hidden `LLMC\t<message>` LANG_ADDON packet to the
+   addressee's session; the `system`-row machinery is reused
+   (staggered `deliver_at`, sequence gate, retry, stale sweep).
+   Drop reasons: `companion_addressee_gone`, `companion_disabled`.
+3. Config: `LLMChatter.Companion.Enable` (default 1) and
+   `LLMChatter.Companion.CooldownSeconds` (default 10, per-player
+   turn window).
+4. Python (`chatter_companion.py`): prompt = the shared 3.3.5a
+   macro syntax guide + the editing protocol + the numbered
+   canvas + the request; the model replies with one JSON object
+   (`reply`, `edits[]`, optional full `macro` replacement); the
+   handler applies the edits sequentially (same semantics as the
+   client's opcodes), validates with `chatter_macro.validate_macro`,
+   repairs up to two failures, then delivers
+   `ASK_REPLY` → edit opcodes → `MACRO_NOTE` → reconciling burst.
+   A pure question (no canvas change) answers with `ASK_REPLY`
+   alone. Rows stagger at 0.5 s + 0.35 s/line.
+5. SQL: `player_companion_chat` ENUM migration
+   (`20261215_companion_chat_event.sql`, idempotent).
 
-1. C++ (`LLMChatterCommand.cpp`): `.llmc companion` branch —
-   `hello` (session flag + `HELLO~2` TX), `canvasput` (per-player
-   staging, TTL'd like the existing put/commit edits), `ask`
-   (consume staged canvas + request → queue
-   `player_companion_chat` with both in `extra_data`).
-2. C++ (`LLMChatterDelivery.cpp`): `companion` channel branch —
-   wrap each row's message into `LLMC\t<message>` LANG_ADDON
-   packets to the addressee's session (stagger + sequence
-   machinery reused; rows carry `bot_guid=0`,
-   `owner_subsystem='companion'`).
-3. C++ config: `LLMChatter.Companion.Enable`.
-4. Python (`chatter_companion.py`): assistant prompt (syntax guide
-   + numbered canvas + request), structured reply
-   (`reply` / `edits[]` / full `macro`), server-side edit
-   application, `chatter_macro.validate_macro` on every result,
-   repair loop, then `ASK_REPLY` / `EDIT…` / burst rows.
-5. SQL: `player_companion_chat` ENUM migration.
+The addon's `CHATTER_ADDON` filter still matters: non-error
+protocol lines (from other `.llmc` use) stay out of chat, and
+`ERROR` lines are decoded into the conversation pane.
 
 ## In-game test checklist (first session)
 

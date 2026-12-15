@@ -31,8 +31,14 @@ local function fakeFontString()
 	return fs
 end
 
+local capturedFilters = {}
+local createdFontStrings = {}
 _G.MacroCompanionHistoryChild = {
-	CreateFontString = function() return fakeFontString() end,
+	CreateFontString = function()
+		local fs = fakeFontString()
+		createdFontStrings[#createdFontStrings + 1] = fs
+		return fs
+	end,
 	GetHeight = function() return 0 end,
 	SetHeight = function() end,
 }
@@ -64,7 +70,9 @@ _G.MacroCompanionFrame = {
 }
 _G.UIParent = { GetWidth = function() return 800 end,
 	 GetHeight = function() return 600 end }
-ChatFrame_AddMessageEventFilter = function() end
+ChatFrame_AddMessageEventFilter = function(event, fn)
+	capturedFilters[event] = fn
+end
 MacroCompanionDB = {}
 
 -- Locate the addon relative to this test script, so it runs from
@@ -179,5 +187,21 @@ onEvent(frame, "CHAT_MSG_ADDON", "LLMC\tERROR~bad thing", nil)
 --    c) unrelated addon traffic must be ignored
 onEvent(frame, "CHAT_MSG_ADDON", "DBM", "sync stuff")
 print("9 lenient wire parse ok")
+
+-- 10) CHATTER_ADDON filter: non-error lines are swallowed
+-- silently, ERROR lines are decoded into the pane
+local sysFilter = capturedFilters["CHAT_MSG_SYSTEM"]
+assert(sysFilter, "system filter not registered")
+assert(sysFilter(nil, nil, "Yells at the horizon") == true,
+	"ordinary line must pass through")
+assert(sysFilter(nil, nil, "CHATTER_ADDON ROSTER_BEGIN") == false,
+	"addon protocol line must be swallowed")
+sysFilter(nil, nil,
+	"CHATTER_ADDON ERROR usage Foo%20Bar")
+local lastText = createdFontStrings[#createdFontStrings]
+	 and createdFontStrings[#createdFontStrings]._text or ""
+assert(lastText:find("Foo Bar", 1, true),
+	"ERROR payload not rendered decoded: " .. lastText)
+print("10 addon error filter ok")
 
 print("ALL STUB TESTS PASSED")
